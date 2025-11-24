@@ -1,0 +1,14 @@
+[project]
+name = "mokap"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.121.3",
+    "freemocap>=1.7.3",
+    "opencv-python>=4.11.0.86",
+    "python-multipart>=0.0.20",
+    "ultralytics>=8.3.231",
+    "uvicorn[standard]>=0.38.0",
+]
