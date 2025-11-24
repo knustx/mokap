@@ -5,6 +5,10 @@ import { useMemo, useState } from "react";
 const DEFAULT_APP_CONFIG = {
   cameraMode: "single" as const,
   cameraCount: 1,
+  // Backend camera configuration
+  backendCameraIndex: 0,
+  backendFrameWidth: 1280,
+  backendFrameHeight: 720,
   rigPreset: "mediapipe" as const,
   rigScale: "meters" as const,
   exportFormat: "json" as const,
@@ -67,11 +71,31 @@ export default function Home() {
     setConfig(DEFAULT_APP_CONFIG);
   }
 
-  function applyConfig() {
-    // For now this is purely UI-side; in the future we can POST this to the backend.
-    // Keeping the log for debugging.
+  async function applyConfig() {
+    // For now this also logs locally for debugging.
     // eslint-disable-next-line no-console
     console.log("Updated moKap config:", config);
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/config/camera`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          camera_index: config.backendCameraIndex,
+          frame_width: config.backendFrameWidth,
+          frame_height: config.backendFrameHeight,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Backend responded with ${res.status}`);
+      }
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error("Failed to apply backend camera config", err);
+    }
   }
 
   return (
@@ -288,6 +312,67 @@ export default function Home() {
                   device selection will be implemented later.
                 </span>
               </label>
+              <div className="mt-3 border-t border-slate-800 pt-3 space-y-2">
+                <h3 className="text-[0.65rem] font-semibold tracking-wide text-slate-300 uppercase">
+                  Backend camera
+                </h3>
+                <label className="flex flex-col gap-1 mb-1">
+                  <span className="text-[0.65rem] text-slate-300">
+                    Device index
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={config.backendCameraIndex}
+                    onChange={(e) =>
+                      updateConfig(
+                        "backendCameraIndex",
+                        Math.max(0, Number(e.target.value) || 0),
+                      )
+                    }
+                    className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-[0.7rem] focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  />
+                  <span className="text-[0.6rem] text-slate-500">
+                    Index of the camera device used by the backend (OpenCV).
+                  </span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[0.65rem] text-slate-300">
+                      Width (px)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={config.backendFrameWidth}
+                      onChange={(e) =>
+                        updateConfig(
+                          "backendFrameWidth",
+                          Math.max(0, Number(e.target.value) || 0),
+                        )
+                      }
+                      className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-[0.7rem] focus:outline-none focus:ring-1 focus:ring-sky-500"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[0.65rem] text-slate-300">
+                      Height (px)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={config.backendFrameHeight}
+                      onChange={(e) =>
+                        updateConfig(
+                          "backendFrameHeight",
+                          Math.max(0, Number(e.target.value) || 0),
+                        )
+                      }
+                      className="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-[0.7rem] focus:outline-none focus:ring-1 focus:ring-sky-500"
+                    />
+                  </label>
+                </div>
+              </div>
             </section>
 
             {/* Rig section */}
