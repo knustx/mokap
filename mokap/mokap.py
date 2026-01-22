@@ -4,6 +4,7 @@ from typing import Optional
 import cv2
 import requests
 import torch
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -12,8 +13,16 @@ from ultralytics import YOLO
 
 
 # --- CONFIGURATION ---
-MODEL_NAME = "yolo11x-pose.pt"
-MODEL_URL = f"https://huggingface.co/Ultralytics/YOLO11/resolve/main/{MODEL_NAME}"
+load_dotenv()
+
+YOLO_BASE_URL = os.getenv(
+    "YOLO_BASE_URL",
+    "https://huggingface.co/Ultralytics/YOLO11/resolve/main/",
+)
+YOLO_MODEL = os.getenv("YOLO_MODEL", "yolo11x-pose.pt")
+
+MODEL_NAME = YOLO_MODEL
+MODEL_URL = f"{YOLO_BASE_URL.rstrip('/')}/{MODEL_NAME}"
 
 
 # --- 1. FORCE GPU & DOWNLOAD MODEL ---
@@ -100,12 +109,38 @@ def _create_fastapi_app(model: YOLO) -> FastAPI:
         "camera_index": 0,
         "frame_width": None,
         "frame_height": None,
+        "yolo_config": {
+            "base_url": YOLO_BASE_URL,
+            "model": MODEL_NAME,
+        },
     }
 
     class CameraConfig(BaseModel):
         camera_index: int = 0
         frame_width: Optional[int] = None
         frame_height: Optional[int] = None
+
+    class YoloConfig(BaseModel):
+        base_url: str
+        model: str
+
+    @app.get("/config/yolo", response_model=YoloConfig)
+    def get_yolo_config() -> YoloConfig:
+        return YoloConfig(**state["yolo_config"])
+
+    @app.post("/config/yolo", response_model=YoloConfig)
+    def update_yolo_config(config: YoloConfig) -> YoloConfig:
+        nonlocal model
+        global MODEL_NAME, MODEL_URL
+
+        state["yolo_config"] = config.dict()
+        MODEL_NAME = config.model
+        MODEL_URL = f"{config.base_url.rstrip('/')}/{MODEL_NAME}"
+
+        _ensure_model_downloaded()
+        model = _load_model()
+
+        return config
 
     def get_frames():
         cap = cv2.VideoCapture(state["camera_index"])

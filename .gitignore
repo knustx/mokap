@@ -10,3 +10,4 @@ wheels/
 .venv
 *.pt
 old_ui/
+.env
